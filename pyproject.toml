@@ -1,0 +1,15 @@
+[project]
+name = "UAP-Farm"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Khoirunnisaah18", email = "khoirunnisa18@webmail.umm.ac.id"},
+]
+dependencies = ["pillow>=13.0.0", "matplotlib>=3.11.2", "pandas>=3.1.2", "tensorflow>=2.22.1", "scikit-learn>=1.10.0", "seaborn>=0.13.2", "streamlit>=1.69.0"]
+requires-python = ">=3.13"
+readme = "README.md"
+license = "MIT"
+
+
+[tool.pdm]
+distribution = false

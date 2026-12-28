@@ -1,0 +1,17 @@
+                 precision    recall  f1-score   support
+
+  Cecidomyiidae       0.00      0.00      0.00        34
+    Chloropidae       0.00      0.00      0.00        17
+   Cicadellidae       0.00      0.00      0.00       133
+      Crambidae       0.00      0.00      0.00        56
+  Curculionidae       0.00      0.00      0.00       134
+    Delphacidae       0.23      0.48      0.31       146
+     Ephydridae       0.03      0.19      0.05        21
+    Hesperiidae       0.16      0.69      0.27        39
+      Noctuidae       0.05      0.14      0.07        21
+Phlaeothripidae       0.00      0.00      0.00        76
+      Thripidae       0.36      0.34      0.35        35
+
+       accuracy                           0.16       712
+      macro avg       0.08      0.17      0.10       712
+   weighted avg       0.08      0.16      0.10       712
