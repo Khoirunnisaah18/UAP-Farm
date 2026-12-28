@@ -1,9 +1,11 @@
 import streamlit as st
 import pandas as pd
 import textwrap
+import tensorflow as tf
 from pathlib import Path
 from PIL import Image
 
+from src.gradcam import generate_gradcam
 from src.predict import predict_image
 from src.predict_general import predict_general
 
@@ -745,16 +747,18 @@ if page == "Dashboard":
 # 7. PREDIKSI HAMA
 # =========================================================
 
+
 elif page == "Prediksi Hama":
 
     page_header(
         "Prediksi Hama Padi",
-        "Identifikasi gambar hama menggunakan MobileNetV2"
+        "Identifikasi gambar hama menggunakan MobileNetV2 dengan Explainable AI"
     )
 
     uploaded_file = st.file_uploader(
         "Unggah gambar hama padi",
-        type=["jpg", "jpeg", "png"]
+        type=["jpg", "jpeg", "png"],
+        key="pest_image_uploader"
     )
 
     if uploaded_file is not None:
@@ -764,12 +768,12 @@ elif page == "Prediksi Hama":
 
         if st.session_state.get("active_filename") != filename:
             st.session_state.pop("prediction_result", None)
+            st.session_state.pop("gradcam_result", None)
             st.session_state["active_filename"] = filename
 
         col1, col2 = st.columns([1, 1], gap="large")
 
         # INPUT IMAGE
-
         with col1:
 
             section("Input Image")
@@ -782,7 +786,6 @@ elif page == "Prediksi Hama":
             st.caption(f"Nama file: {filename}")
 
         # AI IMAGE ANALYSIS
-
         with col2:
 
             section("AI Image Analysis")
@@ -790,14 +793,16 @@ elif page == "Prediksi Hama":
             info_panel(
                 "Classification Process",
                 [
-                    "Gambar akan dianalisis menggunakan model MobileNetV2.",
-                    "Model menghasilkan probabilitas untuk masing-masing dari 11 kelas hama."
+                    "Gambar dianalisis menggunakan model MobileNetV2.",
+                    "Model menghasilkan probabilitas untuk masing-masing dari 11 kelas hama.",
+                    "Grad-CAM digunakan untuk memperlihatkan area gambar yang memengaruhi prediksi."
                 ]
             )
 
             if st.button(
                 "✦ Mulai Prediksi",
-                use_container_width=True
+                use_container_width=True,
+                key="pest_predict_button"
             ):
 
                 scanner = st.empty()
@@ -810,20 +815,38 @@ elif page == "Prediksi Hama":
                     )
 
                     with st.spinner(
-                        "Model sedang menganalisis gambar..."
+                        "MobileNetV2 sedang menganalisis gambar..."
                     ):
+
+                        # Prediksi utama
                         result = predict_image(image)
 
-                    st.session_state["prediction_result"] = result
+                        # Generate Grad-CAM
+                        gradcam_result = generate_gradcam(
+                            image,
+                            tf.keras.models.load_model(
+                                "models/mobilenetv2_rice_pest.keras"
+                            )
+                        )
 
-                    st.success("Prediksi berhasil dilakukan.")
+                    st.session_state["prediction_result"] = result
+                    st.session_state["gradcam_result"] = gradcam_result
+
+                    st.success(
+                        "Prediksi dan analisis Grad-CAM berhasil!"
+                    )
 
                 except Exception as error:
 
-                    st.error(f"Prediksi gagal: {error}")
+                    st.error(f"Analisis gagal: {error}")
 
                     st.session_state.pop(
                         "prediction_result",
+                        None
+                    )
+
+                    st.session_state.pop(
+                        "gradcam_result",
                         None
                     )
 
@@ -831,8 +854,7 @@ elif page == "Prediksi Hama":
 
                     scanner.empty()
 
-        # HASIL PREDIKSI - HANYA SATU BLOK
-
+        # HASIL PREDIKSI
         result = st.session_state.get("prediction_result")
 
         if result is not None:
@@ -844,7 +866,6 @@ elif page == "Prediksi Hama":
             col1, col2 = st.columns(2, gap="large")
 
             # DETECTED CLASS
-
             with col1:
 
                 prediction_html = (
@@ -856,7 +877,7 @@ elif page == "Prediksi Hama":
                     f'{result["predicted_class"]}'
                     '</div>'
                     '<div class="prediction-confidence">'
-                    f'Confidence: '
+                    'Confidence: '
                     f'<b>{float(result["confidence"]):.2f}%</b>'
                     '</div>'
                     '</div>'
@@ -868,7 +889,6 @@ elif page == "Prediksi Hama":
                 )
 
             # TOP 3 PREDICTIONS
-
             with col2:
 
                 section("Top 3 Predictions")
@@ -889,16 +909,75 @@ elif page == "Prediksi Hama":
                 "bukan jaminan bahwa hasil prediksi selalu benar."
             )
 
+            # GRAD-CAM VISUALIZATION
+            gradcam_result = st.session_state.get(
+                "gradcam_result"
+            )
+
+            if gradcam_result is not None:
+
+                st.markdown("---")
+
+                section(
+                    "Explainable AI - Grad-CAM",
+                    "Visualisasi area gambar yang berkontribusi terhadap prediksi model"
+                )
+
+                grad_col1, grad_col2, grad_col3 = st.columns(
+                    3,
+                    gap="medium"
+                )
+
+                with grad_col1:
+
+                    st.markdown("**Original Image**")
+
+                    st.image(
+                        image,
+                        use_container_width=True
+                    )
+
+                with grad_col2:
+
+                    st.markdown("**Grad-CAM Heatmap**")
+
+                    st.image(
+                        gradcam_result["heatmap"],
+                        use_container_width=True
+                    )
+
+                with grad_col3:
+
+                    st.markdown("**Grad-CAM Overlay**")
+
+                    st.image(
+                        gradcam_result["overlay"],
+                        use_container_width=True
+                    )
+
+                st.success(
+                    "Grad-CAM berhasil memperlihatkan area gambar "
+                    "yang berkontribusi terhadap prediksi model."
+                )
+
+                st.caption(
+                    "Warna pada heatmap menunjukkan besarnya respons "
+                    "aktivasi model. Area berwarna lebih terang "
+                    "menunjukkan respons yang lebih kuat."
+                )
+
     else:
 
         st.session_state.pop("prediction_result", None)
+        st.session_state.pop("gradcam_result", None)
         st.session_state.pop("active_filename", None)
 
         info_panel(
             "Image Classification",
             [
                 "Unggah gambar hama padi dengan format JPG, JPEG, atau PNG.",
-                "Tekan tombol Mulai Prediksi untuk menjalankan proses klasifikasi."
+                "Tekan tombol Mulai Prediksi untuk menjalankan klasifikasi dan Grad-CAM.",
+                "Hasil akan menampilkan prediksi, confidence, dan visualisasi Explainable AI."
             ]
         )
 
