@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image
 
 from src.predict import predict_image
+from src.predict_general import predict_general
 
 
 # =========================================================
@@ -615,16 +616,17 @@ with st.sidebar:
     st.markdown("**NAVIGATION**")
 
     page = st.radio(
-        "Menu",
-        [
-            "Dashboard",
-            "Prediksi Hama",
-            "Evaluasi Model",
-            "Visualisasi",
-            "Dataset Explorer"
-        ],
-        label_visibility="collapsed"
-    )
+    "Menu",
+    [
+        "Dashboard",
+        "Prediksi Hama",
+        "Prediksi Gambar Umum",
+        "Evaluasi Model",
+        "Visualisasi",
+        "Dataset Explorer"
+    ],
+    label_visibility="collapsed"
+)
 
     st.markdown("---")
 
@@ -897,6 +899,184 @@ elif page == "Prediksi Hama":
             [
                 "Unggah gambar hama padi dengan format JPG, JPEG, atau PNG.",
                 "Tekan tombol Mulai Prediksi untuk menjalankan proses klasifikasi."
+            ]
+        )
+
+# =========================================================
+# 8. PREDIKSI GAMBAR UMUM
+# =========================================================
+
+elif page == "Prediksi Gambar Umum":
+
+    page_header(
+        "Prediksi Gambar Umum",
+        "Identifikasi berbagai objek menggunakan MobileNetV2 ImageNet"
+    )
+
+    info_panel(
+        "General Image Classification",
+        [
+            "Fitur ini menggunakan MobileNetV2 pretrained ImageNet untuk mengenali berbagai objek sehari-hari.",
+            "Model dapat mengenali kategori seperti hewan, kendaraan, buah, bunga, makanan, dan berbagai objek lainnya.",
+            "Sistem menampilkan lima kemungkinan prediksi dengan nilai confidence masing-masing."
+        ]
+    )
+
+    uploaded_general = st.file_uploader(
+        "Unggah gambar umum",
+        type=["jpg", "jpeg", "png"],
+        key="general_image_uploader"
+    )
+
+    if uploaded_general is not None:
+
+        general_image = Image.open(uploaded_general).convert("RGB")
+        general_filename = uploaded_general.name
+
+        # Reset hasil jika gambar berubah
+        if st.session_state.get("general_active_filename") != general_filename:
+            st.session_state.pop("general_prediction_result", None)
+            st.session_state["general_active_filename"] = general_filename
+
+        col1, col2 = st.columns([1, 1], gap="large")
+
+        with col1:
+
+            section("Uploaded Image")
+
+            st.image(
+                general_image,
+                use_container_width=True
+            )
+
+            st.caption(f"Nama file: {general_filename}")
+
+        with col2:
+
+            section("AI Image Analysis")
+
+            info_panel(
+                "Image Recognition Process",
+                [
+                    "Gambar akan diubah ukurannya menjadi 224 × 224 piksel.",
+                    "MobileNetV2 akan menganalisis gambar dan membandingkannya dengan kategori objek pada ImageNet."
+                ]
+            )
+
+            if st.button(
+                "✦ Analisis Gambar Umum",
+                use_container_width=True,
+                key="general_predict_button"
+            ):
+
+                scanner = st.empty()
+
+                try:
+
+                    scanner.markdown(
+                        '<div class="scanner">GENERAL IMAGE SCANNING...</div>',
+                        unsafe_allow_html=True
+                    )
+
+                    with st.spinner(
+                        "MobileNetV2 sedang mengenali objek..."
+                    ):
+                        general_result = predict_general(general_image)
+
+                    st.session_state["general_prediction_result"] = general_result
+
+                    st.success("Analisis gambar berhasil!")
+
+                except Exception as error:
+
+                    st.error(f"Analisis gagal: {error}")
+
+                    st.session_state.pop(
+                        "general_prediction_result",
+                        None
+                    )
+
+                finally:
+
+                    scanner.empty()
+
+        # HASIL PREDIKSI
+        general_result = st.session_state.get(
+            "general_prediction_result"
+        )
+
+        if general_result:
+
+            st.markdown("---")
+
+            section(
+                "Prediction Result",
+                "Lima kategori objek dengan probabilitas tertinggi"
+            )
+
+            best_prediction = general_result[0]
+
+            col1, col2 = st.columns([1, 1], gap="large")
+
+            with col1:
+
+                general_html = (
+                    '<div class="prediction-panel">'
+                    '<div class="prediction-label">DETECTED OBJECT</div>'
+                    f'<div class="prediction-class">'
+                    f'{best_prediction["class"]}'
+                    '</div>'
+                    '<div class="prediction-confidence">'
+                    f'Confidence: '
+                    f'<b>{best_prediction["confidence"]:.2f}%</b>'
+                    '</div>'
+                    '</div>'
+                )
+
+                st.markdown(
+                    general_html,
+                    unsafe_allow_html=True
+                )
+
+            with col2:
+
+                section("Top 5 Predictions")
+
+                for index, item in enumerate(
+                    general_result[:5],
+                    start=1
+                ):
+
+                    confidence_bar(
+                        item["class"],
+                        item["confidence"],
+                        index
+                    )
+
+            st.info(
+                "Hasil merupakan prediksi model ImageNet. "
+                "Confidence menunjukkan tingkat keyakinan model, "
+                "bukan jaminan bahwa objek teridentifikasi dengan benar."
+            )
+
+    else:
+
+        st.session_state.pop(
+            "general_prediction_result",
+            None
+        )
+
+        st.session_state.pop(
+            "general_active_filename",
+            None
+        )
+
+        info_panel(
+            "Upload Your Image",
+            [
+                "Pilih gambar objek yang ingin dikenali.",
+                "Format yang didukung adalah JPG, JPEG, dan PNG.",
+                "Tekan tombol Analisis Gambar Umum untuk melihat hasil klasifikasi."
             ]
         )
 
